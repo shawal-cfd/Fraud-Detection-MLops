@@ -1,0 +1,6 @@
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+split:
+  train: 0.70
+  val: 0.15   # test is whatever remains
