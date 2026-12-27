@@ -2,6 +2,7 @@
 /data/
 /mlruns/
 /mlflow.db
+/models/
 .venv/
 __pycache__/
 *.egg-info/

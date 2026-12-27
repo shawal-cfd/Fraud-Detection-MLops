@@ -1,4 +1,4 @@
-.PHONY: setup download ingest features train mlflow test lint
+.PHONY: setup download ingest features train model mlflow test lint
 
 setup:
 	uv sync
@@ -23,3 +23,6 @@ train:
 
 mlflow:
 	uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
+
+model:
+	uv run python -m fraud_detection.models.costed --model lightgbm
