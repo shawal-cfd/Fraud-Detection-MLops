@@ -20,3 +20,7 @@
 - Optuna after a working baseline.
 - Local MLflow tracking. No model registry unless something needs it.
 - The API needs past transactions for velocity features. Start with a small in-memory history store and list it as a limitation.
+
+## Phase 4 protocol
+- Validation is cut in half by time. The early half drives early stopping, calibration and the single threshold. The late half is for reporting.
+- The review policy assumes analysts are always right, so its savings are an upper bound.

@@ -20,9 +20,15 @@ class SplitConfig(BaseModel):
         return self
 
 
+class CostConfig(BaseModel):
+    false_positive: float = Field(default=15.0, gt=0)
+    review: float = Field(default=3.0, gt=0)
+
+
 class Config(BaseModel):
     data: DataConfig
     split: SplitConfig
+    costs: CostConfig = CostConfig()
 
 
 def load_config(path: str | Path = "configs/config.yaml") -> Config:
