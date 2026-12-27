@@ -1,4 +1,4 @@
-.PHONY: setup download ingest features train model mlflow test lint
+.PHONY: setup download ingest features train model mlflow serve benchmark test lint
 
 setup:
 	uv sync
@@ -26,3 +26,9 @@ mlflow:
 
 model:
 	uv run python -m fraud_detection.models.costed --model lightgbm
+
+serve:
+	uv run uvicorn fraud_detection.api.main:app --port 8000
+
+benchmark:
+	uv run python -m fraud_detection.api.benchmark
