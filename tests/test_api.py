@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from fraud_detection.api.main import create_app
-from fraud_detection.api.service import thresholds
+from fraud_detection.api.schema import Transaction
+from fraud_detection.api.service import HistoryStore, thresholds
 from fraud_detection.config import CostConfig
 from fraud_detection.features.build import add_features
 from fraud_detection.models import cost
@@ -116,3 +117,27 @@ def test_fast_path_matches_the_training_preprocessor(model, client, product):
     for column in x.select_dtypes("number"):
         x[column] = x[column].astype(np.float32)
     assert served == pytest.approx(float(model.predict_proba(x)[0]))
+
+
+def test_serving_history_matches_training_features():
+    rng = np.random.default_rng(1)
+    times = np.sort(rng.integers(0, 200_000, 60))
+    amounts = rng.uniform(1, 100, 60)
+    frame = pd.DataFrame({"TransactionDT": times, "TransactionAmt": amounts})
+    frame["card1"], frame["addr1"] = 1.0, 1.0
+    frame["D1"] = times // 86_400  # one account
+    expected = add_features(frame)
+
+    store = HistoryStore()
+    for i, row in enumerate(frame.itertuples()):
+        got = store.features(
+            Transaction(
+                TransactionDT=row.TransactionDT,
+                TransactionAmt=row.TransactionAmt,
+                card1=1,
+                addr1=1,
+                D1=row.D1,
+            )
+        )
+        for name, value in got.items():
+            assert value == pytest.approx(expected[name].iloc[i], nan_ok=True)

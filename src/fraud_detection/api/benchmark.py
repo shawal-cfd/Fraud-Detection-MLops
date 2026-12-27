@@ -5,6 +5,7 @@ Also saves one fraudulent row to data/example_request.json so you can try it in 
 
 import json
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -45,7 +46,10 @@ def main(requests: int = 500) -> None:
             response.raise_for_status()
 
     p50, p95 = np.percentile(times, [50, 95])
-    print(f"requests={len(times)} p50={p50:.1f}ms p95={p95:.1f}ms target: p95 < 50ms")
+    line = f"requests={len(times)} p50={p50:.1f}ms p95={p95:.1f}ms target: p95 < 50ms"
+    print(line)
+    note = "In process, no network, on the machine that ran `make benchmark`."
+    Path("docs/latency.md").write_text(f"# Latency\n\n{note}\n\n{line}\n")
 
 
 if __name__ == "__main__":

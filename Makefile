@@ -1,4 +1,4 @@
-.PHONY: setup download ingest features train model mlflow serve benchmark test lint
+.PHONY: setup download ingest features train model mlflow serve benchmark drift evaluate test lint
 
 setup:
 	uv sync
@@ -32,3 +32,9 @@ serve:
 
 benchmark:
 	uv run python -m fraud_detection.api.benchmark
+
+drift:
+	uv run python -m fraud_detection.monitoring.drift
+
+evaluate:
+	uv run python -m fraud_detection.models.evaluate_test

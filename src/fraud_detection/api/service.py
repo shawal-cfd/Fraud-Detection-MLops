@@ -4,11 +4,10 @@ from collections import defaultdict
 from threading import Lock
 
 import numpy as np
-import pandas as pd
 
 from fraud_detection.api.schema import Prediction, Reason, Thresholds, Transaction
 from fraud_detection.config import CostConfig
-from fraud_detection.features.build import DAY, add_features
+from fraud_detection.features.build import DAY, WINDOWS
 from fraud_detection.models import cost
 from fraud_detection.models.bundle import FraudModel
 
@@ -31,7 +30,11 @@ class HistoryStore:
         self._rows = defaultdict(list)
         self._lock = Lock()
 
-    def features(self, t: Transaction) -> pd.Series:
+    def features(self, t: Transaction) -> dict[str, float]:
+        """Same definitions as features.build.add_features, without the pandas overhead.
+
+        tests/test_api.py checks that the two agree.
+        """
         known = None not in (t.card1, t.addr1, t.D1)
         key = (t.card1, t.addr1, t.TransactionDT // DAY - t.D1) if known else None
         with self._lock:
@@ -39,14 +42,22 @@ class HistoryStore:
             if known:
                 self._rows[key].append((t.TransactionDT, t.TransactionAmt))
 
-        # Same function as training. Past rows share the key, so give them matching D1 values.
-        rows = [*past, (t.TransactionDT, t.TransactionAmt)]
-        start = t.TransactionDT // DAY - t.D1 if known else 0
-        frame = pd.DataFrame(rows, columns=["TransactionDT", "TransactionAmt"])
-        frame["card1"] = np.nan if t.card1 is None else t.card1
-        frame["addr1"] = np.nan if t.addr1 is None else t.addr1
-        frame["D1"] = frame["TransactionDT"] // DAY - start if known else np.nan
-        return add_features(frame).iloc[-1]
+        now = t.TransactionDT
+        earlier = [(time, amount) for time, amount in past if time < now]
+        out = {
+            name: float(sum(time >= now - seconds for time, _ in earlier)) if known else np.nan
+            for name, seconds in WINDOWS.items()
+        }
+        out["past_txn_count"] = float(len(earlier)) if known else np.nan
+        out["amount_to_past_mean"] = (
+            t.TransactionAmt / (sum(amount for _, amount in earlier) / len(earlier))
+            if earlier
+            else np.nan
+        )
+        angle = 2 * np.pi * (now % DAY) / DAY
+        out["hour_sin"] = float(np.sin(angle))
+        out["hour_cos"] = float(np.cos(angle))
+        return out
 
 
 def thresholds(amount: float, costs: CostConfig) -> Thresholds:
@@ -110,10 +121,11 @@ class Scorer:
 
         booster = self.model.classifier.booster_
         best = self.model.classifier.best_iteration_
-        raw = booster.predict(x, num_iteration=best)
+        raw = booster.predict(x, num_iteration=best, num_threads=1)
         p = float(self.model.calibrator.predict(raw)[0])
-        # LightGBM computes TreeSHAP itself. The last column is the baseline, not a feature.
-        shap = booster.predict(x, num_iteration=best, pred_contrib=True)[0][:-1]
+        # LightGBM computes TreeSHAP itself; the last column is the baseline.
+        # One thread: for a single row, more threads were far slower on Windows.
+        shap = booster.predict(x, num_iteration=best, pred_contrib=True, num_threads=1)[0][:-1]
 
         reasons = []
         for i in np.argsort(-np.abs(shap))[:3]:
