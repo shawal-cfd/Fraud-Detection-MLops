@@ -1,6 +1,7 @@
 # Leading slash matters: a bare "data/" would also ignore src/fraud_detection/data/
 /data/
 /mlruns/
+/mlflow.db
 .venv/
 __pycache__/
 *.egg-info/

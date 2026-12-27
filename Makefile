@@ -1,4 +1,4 @@
-.PHONY: setup download ingest features test lint
+.PHONY: setup download ingest features train mlflow test lint
 
 setup:
 	uv sync
@@ -17,3 +17,9 @@ lint:
 
 features:
 	uv run python -m fraud_detection.features.run
+
+train:
+	uv run python -m fraud_detection.models.train
+
+mlflow:
+	uv run mlflow ui --backend-store-uri sqlite:///mlflow.db
